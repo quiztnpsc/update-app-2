@@ -1,4 +1,4 @@
-const APP_VERSION="2026.11.27";
+const APP_VERSION="2026.11.28";
 
 const $=id=>document.getElementById(id),L=['A','B','C','D','E'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -273,7 +273,7 @@ async function enter(){
 
 /* ---------- home ---------- */
 async function home(){
-  show('home');updPending();await loadCustom();await loadContent();await loadSchedule();$('nNotes').textContent=CONTENT.notes.length+' note(s)';const up=CONTENT.classes.filter(c=>classEnd(c)>Date.now()).length;$('nLive').textContent=up?up+' upcoming / live class(es)':'No upcoming classes';
+  show('home');updPending();await loadCustom();await loadContent();await loadSchedule();const up=CONTENT.classes.filter(c=>classEnd(c)>Date.now()).length;$('goLive').textContent='🎥 Live'+(up?' ('+up+')':'');
   if(!U.admin)ACC=await getAccess(U.id);
   const ok=VIS().filter(m=>ACC.includes(m.id));
   $('mods').innerHTML=(ok.length?'':'<div class="card">⏳ No tests are unlocked for you yet. Please ask the admin to give you access, then press the <b>Tests</b> button again.</div>')+
@@ -296,7 +296,7 @@ function openProfile(){
   show('profile');
   $('prAv').textContent=(U.name||'?').trim().charAt(0).toUpperCase();
   $('prName').textContent=U.name||'';$('prEmail').textContent=U.email||'';$('prRole').textContent=U.admin?'Admin':'Student';
-  $('cpMsg').textContent='';$('cpOld').value='';$('cpNew').value='';scrollTo(0,0);
+  $('cpMsg').textContent='';$('cpOld').value='';$('cpNew').value='';$('updCard').classList.toggle('hide',!APPV);$('prVer').textContent=APPV?'Version '+APPV:'';scrollTo(0,0);
 }
 $('profBtn').onclick=()=>{persist();ls.set('pq:last:'+U.id,null);M=null;openProfile()};
 $('prBack').onclick=()=>home();
