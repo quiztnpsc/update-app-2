@@ -1,4 +1,4 @@
-const APP_VERSION="2026.11.28";
+const APP_VERSION="2026.11.29";
 
 const $=id=>document.getElementById(id),L=['A','B','C','D','E'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -480,7 +480,7 @@ async function loadAdmin(){
   const c=(await emailCfg())||{};$('ejS').value=c.s||'';$('ejT').value=c.t||'';$('ejK').value=c.k||'';
   qbList();await loadContent();cRender();await loadSchedule(true);schRender();
   const all=ac.map(x=>({id:x.id,...x,...(pf[x.id]||{})})),pend=all.filter(x=>x.status==='pending'),st=all.filter(x=>x.status!=='pending');
-  PEND=pend.map(x=>x.id);$('apprCard').classList.toggle('hide',!pend.length);$('apprAll').classList.toggle('hide',pend.length<2);
+  PEND=pend.map(x=>x.id);{const sm=document.querySelector('#accRes>summary');if(sm)sm.innerHTML='👥 Student results <span class="sub">· '+st.length+' student'+(st.length===1?'':'s')+'</span>'}$('apprCard').classList.toggle('hide',!pend.length);$('apprAll').classList.toggle('hide',pend.length<2);
   $('apprList').innerHTML=pend.map(x=>'<div class="row" style="justify-content:space-between;margin-top:10px;gap:8px"><span><b>'+esc(nm(x)||x.name||'Student')+'</b><br><span class="sub">📧 '+esc(x.email||'—')+'<br>📱 '+esc(x.mobile||'—')+'</span></span><span><button class="btn" data-ap="'+x.id+'">Approve</button> <button class="btn ghost" data-rj="'+x.id+'" style="color:var(--bad)">Reject</button></span></div>').join('');
   updPending();
   $('avStu').innerHTML=st.map(x=>'<option value="'+x.id+'">'+esc(nm(x)||x.name||'Student')+'</option>').join('');$('avTest').innerHTML=VIS().map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join('');
@@ -531,7 +531,7 @@ $('ejTest').onclick=async()=>{$('ejMsg').style.color='var(--bad)';$('ejMsg').tex
   const st=await sendEmail(U.email,'Admin','123456');
   $('ejMsg').textContent=st==='sent'?'✔ Test email sent to '+U.email+' (check inbox/spam)':st==='unconfigured'?'Save the three EmailJS values first.':st==='blocked'?'You are on the claude.ai link, which cannot send email. Open the installed/hosted app (Netlify link), log in as admin there, and test again.':'EmailJS refused it: '+LASTERR;
   if(st==='sent')$('ejMsg').style.color='var(--ok)'};
-$('admBtn').onclick=()=>{show('admin');loadAdmin();qbShow('')};
+$('admBtn').onclick=()=>{show('admin');document.querySelectorAll('#admin details.acc[open]').forEach(o=>o.open=false);loadAdmin();qbShow('')};
 async function removeUser(id){
   const mids=MODS.map(m=>m.id);
   ['pq:retake:'+id,'pq:acc:'+id,'pq:prof:'+id,'pq:pf:'+id,'pq:access:'+id,'pq:res:'+id].forEach(k=>localStorage.removeItem(k));mids.forEach(m=>localStorage.removeItem('pq:p:'+id+':'+m));
@@ -772,6 +772,23 @@ $('apprList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ap){const a=await getAcc(b.dataset.ap);if(a){a.status='approved';await setAcc(b.dataset.ap,a)}loadAdmin()}
   else if(b.dataset.rj){if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sure? Click again';return}await removeUser(b.dataset.rj);loadAdmin()}};
 $('apprAll').onclick=async()=>{for(const id of PEND.slice()){const a=await getAcc(id);if(a){a.status='approved';await setAcc(id,a)}}loadAdmin()};
+/* ---------- admin page: sections open only when tapped ---------- */
+(function buildAdminAccordion(){
+  const root=$('admin');if(!root)return;
+  const keep=new Set(['pwMsg','apprCard','recCard']);
+  [...root.children].forEach(el=>{
+    if(el.classList.contains('hbar')||keep.has(el.id)||el.tagName==='DETAILS')return;
+    let title=null;
+    if(el.id==='admBody')title='👥 Student results';
+    else if(el.classList.contains('card')&&el.firstElementChild&&el.firstElementChild.tagName==='B'){title=el.firstElementChild.innerHTML;el.firstElementChild.remove()}
+    if(title===null)return;
+    const d=document.createElement('details');d.className='acc';if(el.id==='admBody')d.id='accRes';
+    const sm=document.createElement('summary');sm.innerHTML=title;
+    root.insertBefore(d,el);d.appendChild(sm);d.appendChild(el);
+  });
+  root.addEventListener('toggle',e=>{const d=e.target;
+    if(d&&d.classList&&d.classList.contains('acc')&&d.open){root.querySelectorAll('details.acc[open]').forEach(o=>{if(o!==d)o.open=false});setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60)}},true);
+})();
 $('admBack').onclick=()=>home();
 init();
 

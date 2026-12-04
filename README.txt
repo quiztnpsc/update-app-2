@@ -1,4 +1,4 @@
-Vettri Namadhey app  (version 2026.11.28)
+Vettri Namadhey app  (version 2026.11.29)
 
 TWO ADMINS
 config.js lists the approved admin emails (only these can log in on the Admin tab):
@@ -70,3 +70,5 @@ Also fixed: the top bar no longer shows on the login screen (a "Check for update
 NEW IN 2026.11.27: Log out is now ONLY inside the Profile page for everyone (admins too). The top-bar button 'Check for updates' is shortened to '🔄 Updates'.
 
 NEW IN 2026.11.28: Notes (📝) and Live (🎥, with a count of upcoming/live classes) are buttons in the top bar next to Tests. The Check for updates button moved into the Profile page (App version card, below Change password).
+
+NEW IN 2026.11.29: the Admin page is now a set of tap-to-open sections (Student results, Check a student's answers, Email OTP, Test schedule, Manage tests, Notes & Live classes, Create / upload a quiz). They start closed and opening one closes the others. New students waiting for approval stay visible at the top. The line of text under the logo was removed.
