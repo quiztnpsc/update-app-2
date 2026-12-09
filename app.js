@@ -1,4 +1,4 @@
-const APP_VERSION="2026.11.29";
+const APP_VERSION="2026.11.30";
 
 const $=id=>document.getElementById(id),L=['A','B','C','D','E'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -305,12 +305,13 @@ $('plout').onclick=()=>$('lout').click();
 /* ---------- persistence (survives refresh) ---------- */
 function persist(now){
   if(!M||!U)return;
-  const d={ans,idx,done,t0:T0},uid=U.id,mid=M.id;
+  const d={ans,idx,done,t0:T0,pu:PU,pa:PA},uid=U.id,mid=M.id;
   ls.set(pk(mid),d);ls.set('pq:last:'+uid,mid);
   if(DB){clearTimeout(saveT);const run=()=>DB.doc('prog/'+uid+'_'+mid).set({v:JSON.stringify(d)}).catch(()=>{});
     if(now)run();else saveT=setTimeout(run,2500)}
 }
-let T0=0,TT=null;
+let T0=0,TT=null,PU=0,PA=0,PMIN=15;
+const curPause=()=>PA?Math.max(0,Math.min(Date.now()-PA,PMIN*60000-PU)):0;
 const qn=m=>m.n||(m.q?m.q.length:0);
 const limitMin=m=>Math.max(1,Math.round(qn(m)*0.9));   // 90 minutes per 100 questions
 const DATAV=typeof DATA_V==='undefined'?'':DATA_V;
@@ -330,14 +331,25 @@ async function saveSchedule(){ls.set('pq:schedule',SCHED);if(DB){try{await DB.do
 function winState(id){const w=SCHED[id];if(!w||(!w.s&&!w.e))return{st:'open',s:0,e:Infinity};
   const n=Date.now(),s=w.s?new Date(w.s).getTime():0,e=w.e?new Date(w.e).getTime():Infinity;
   return{st:n<s?'soon':n>e?'closed':'open',s,e}}
-function dl(){let d=T0+limitMin(M)*60000;if(!U.admin){const w=winState(M.id);if(w.e<Infinity)d=Math.min(d,w.e)}return d}
+function dl(){let d=T0+limitMin(M)*60000+PU+curPause();if(!U.admin){const w=winState(M.id);if(w.e<Infinity)d=Math.min(d,w.e)}return d}
 const toLocalInput=iso=>{if(!iso)return'';const d=new Date(iso),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
 function tick(){
   if(!M||done||$('play').classList.contains('hide')){clearInterval(TT);return}
+  if(PA&&PU+(Date.now()-PA)>=PMIN*60000){PU=PMIN*60000;PA=0;persist(true)}
   const left=dl()-Date.now();
-  $('timer').textContent='⏱ '+fmtT(left);$('timer').style.color=left<300000?'var(--bad)':'';
+  renderPause();
+  $('timer').textContent=(PA?'⏸ ':'⏱ ')+fmtT(left);$('timer').style.color=left<300000?'var(--bad)':'';
   if(left<=0){clearInterval(TT);$('cbox').classList.add('hide');done=true;persist(true);finish(false).then(()=>{$('shareNote').textContent='⏰ Time is up — your test was submitted automatically.'})}
 }
+function renderPause(){
+  const left=Math.max(0,PMIN*60000-PU-(PA?Date.now()-PA:0));
+  $('pauseBtn').classList.toggle('hide',PMIN<=0||!!PA||left<=0);
+  $('pauseInfo').textContent=PMIN<=0?'':(PA?'':(left<=0?'Pause time used up':'Pause time left: '+fmtT(left)));
+  $('play').classList.toggle('paused',!!PA);$('pauseBox').classList.toggle('hide',!PA);
+  if(PA)$('pauseLeft').textContent=fmtT(left);
+}
+$('pauseBtn').onclick=()=>{if(PA||PMIN<=0||!M||done)return;PA=Date.now();persist(true);tick()};
+$('resumeBtn').onclick=()=>{if(!PA)return;PU=Math.min(PMIN*60000,PU+(Date.now()-PA));PA=0;persist(true);tick()};
 function startTimer(){clearInterval(TT);tick();TT=setInterval(tick,1000)}
 async function openMod(id){
   if(!ACC.includes(id)||HIDDEN.includes(id)){home();return}
@@ -351,13 +363,13 @@ async function openMod(id){
     $('ld').classList.add('hide')}
   Q=M.q;E=M.E;
   const d=ls.get(pk(id),{ans:{},idx:0,done:false});
-  ans=d.ans||{};idx=Math.min(d.idx||0,Q.length-1);done=!!d.done;T0=d.t0||0;filter='all';shown=40;
+  ans=d.ans||{};idx=Math.min(d.idx||0,Q.length-1);done=!!d.done;T0=d.t0||0;PU=d.pu||0;PA=d.pa||0;filter='all';shown=40;
   if(!done&&!T0)T0=Date.now();
   let auto=false;if(!done&&Date.now()>dl()){done=true;auto=true;persist(true)}
   ls.set('pq:last:'+U.id,id);
   if(done)finish(!auto).then(()=>{if(auto)$('shareNote').textContent='⏰ Time was up — your test was submitted automatically.'});else{$('mtitle').textContent=M.name;buildPal();render();show('play');startTimer()}
   if(DB){try{const s=await DB.doc('prog/'+U.id+'_'+id).get();
-    if(s.exists&&M&&M.id===id&&!Object.keys(ans).length){const r=JSON.parse(s.data().v);ans=r.ans||{};idx=r.idx||0;done=!!r.done;T0=r.t0||T0;ls.set(pk(id),r);if(done)finish(true);else{render();startTimer()}}}catch(e){}}
+    if(s.exists&&M&&M.id===id&&!Object.keys(ans).length){const r=JSON.parse(s.data().v);ans=r.ans||{};idx=r.idx||0;done=!!r.done;T0=r.t0||T0;PU=r.pu||PU;PA=r.pa||PA;ls.set(pk(id),r);if(done)finish(true);else{render();startTimer()}}}catch(e){}}
 }
 
 /* ---------- quiz ---------- */
@@ -436,7 +448,7 @@ $('again').onclick=async()=>{
     if(!rt.includes(M.id)){$('rtNote').textContent='🔒 You need your admin\'s permission to retake this test.';return}
     if(winState(M.id).st!=='open'){$('shareNote').textContent='⛔ This test is closed, so it cannot be retaken now.';return}
     await setRetake(U.id,rt.filter(x=>x!==M.id))}
-  ans={};idx=0;done=false;T0=Date.now();persist(true);buildPal();render();show('play');startTimer();scrollTo(0,0)};
+  ans={};idx=0;done=false;T0=Date.now();PU=0;PA=0;persist(true);buildPal();render();show('play');startTimer();scrollTo(0,0)};
 $('back').onclick=()=>{};
 $('toHome').onclick=()=>{ls.set('pq:last:'+U.id,null);M=null;home()};
 
@@ -531,14 +543,18 @@ $('ejTest').onclick=async()=>{$('ejMsg').style.color='var(--bad)';$('ejMsg').tex
   const st=await sendEmail(U.email,'Admin','123456');
   $('ejMsg').textContent=st==='sent'?'✔ Test email sent to '+U.email+' (check inbox/spam)':st==='unconfigured'?'Save the three EmailJS values first.':st==='blocked'?'You are on the claude.ai link, which cannot send email. Open the installed/hosted app (Netlify link), log in as admin there, and test again.':'EmailJS refused it: '+LASTERR;
   if(st==='sent')$('ejMsg').style.color='var(--ok)'};
-$('admBtn').onclick=()=>{show('admin');document.querySelectorAll('#admin details.acc[open]').forEach(o=>o.open=false);loadAdmin();qbShow('')};
+$('pauseSave').onclick=async()=>{const m=$('pauseMsg'),v=parseInt($('pauseMin').value,10);
+  if(isNaN(v)||v<0||v>240){m.style.color='var(--bad)';m.textContent='Enter 0 to 240 minutes.';return}
+  PMIN=v;ls.set('pq:pausemin',v);if(DB){try{await DB.doc('settings/pause').set({m:v})}catch(e){m.style.color='var(--bad)';m.textContent='Could not save.';return}}
+  m.style.color='var(--ok)';m.textContent=v?'✔ Students can pause for up to '+v+' minute'+(v>1?'s':'')+' per test.':'✔ Pausing is switched off.'};
+$('admBtn').onclick=()=>{$('pauseMin').value=PMIN;show('admin');document.querySelectorAll('#admin details.acc[open]').forEach(o=>o.open=false);loadAdmin();qbShow('')};
 async function removeUser(id){
   const mids=MODS.map(m=>m.id);
   ['pq:retake:'+id,'pq:acc:'+id,'pq:prof:'+id,'pq:pf:'+id,'pq:access:'+id,'pq:res:'+id].forEach(k=>localStorage.removeItem(k));mids.forEach(m=>localStorage.removeItem('pq:p:'+id+':'+m));
   if(DB)for(const p of ['accounts/'+id,'profiles/'+id,'pf2/'+id,'access/'+id,'settings/retake_'+id,'results/'+id,'otps/'+id,...mids.map(m=>'prog/'+id+'_'+m)]){try{await DB.doc(p).delete()}catch(e){}}
 }
 /* ---------- custom quizzes ---------- */
-let FOLDERS={};const OPENF=new Set();
+let FOLDERS={},NAMES={},RENAMING=null;const OPENF=new Set();
 const defFolder=id=>/^g[1-7]$/.test(id)?'General Tamil':'';
 const folderOf=m=>((m.id in FOLDERS)?FOLDERS[m.id]:defFolder(m.id))||'';
 async function saveFolders(){ls.set('pq:folders',FOLDERS);if(DB){try{await DB.doc('settings/folders').set({v:JSON.stringify(FOLDERS)})}catch(e){}}}
@@ -555,12 +571,21 @@ async function loadCustom(){
   if(DB){try{const h=await DB.doc('settings/hidden').get();HIDDEN=h.exists?JSON.parse(h.data().v):[]}catch(e){}}
   FOLDERS=ls.get('pq:folders',{});
   if(DB){try{const f=await DB.doc('settings/folders').get();FOLDERS=f.exists?JSON.parse(f.data().v):{}}catch(e){}}
+  NAMES=ls.get('pq:names',{});
+  if(DB){try{const n=await DB.doc('settings/names').get();NAMES=n.exists?JSON.parse(n.data().v):{}}catch(e){}}
+  PMIN=ls.get('pq:pausemin',15);
+  if(DB){try{const p=await DB.doc('settings/pause').get();if(p.exists&&typeof p.data().m==='number')PMIN=p.data().m}catch(e){}}
   if(DB){try{const r=await DB.collection('quizzes').get();list=r.docs.map(d=>({id:d.id,name:d.data().name,q:JSON.parse(d.data().q)}))}catch(e){}}
   else list=ls.get('pq:quizzes',[]);
   for(let i=MODS.length-1;i>=0;i--)if(MODS[i].custom)MODS.splice(i,1);
   list.forEach(c=>MODS.push({id:'c_'+c.id,custom:true,cid:c.id,short:c.name.slice(0,10),name:c.name+' ('+c.q.length+' Q)',E:{t:'E) Do not know / விடை தெரியவில்லை'},
     q:c.q.map((x,i)=>{const o={};['a','b','c','d'].forEach((k,j)=>{if(x[k])o['ABCD'[j]]={t:'ABCD'[j]+') '+x[k]}});return{n:i+1,sec:'',stem:{t:(i+1)+'. '+x.q},opts:o,ans:x.ans,note:null}})}));
+  applyNames();
 }
+function baseOf(n){let t=String(n||'');for(;;){const u=t.replace(/\s*\(\s*\d+\s*Q\s*\)\s*$/i,'');if(u===t)break;t=u}return t.trim()}
+function applyNames(){MODS.forEach(m=>{if(m.base===undefined)m.base=baseOf(m.name);if(m.short0===undefined)m.short0=m.short;
+  const b=NAMES[m.id]||m.base;m.name=b+' ('+qn(m)+' Q)';m.short=(NAMES[m.id]||m.custom)?b.slice(0,10):m.short0})}
+async function saveNames(){ls.set('pq:names',NAMES);if(DB){try{await DB.doc('settings/names').set({v:JSON.stringify(NAMES)})}catch(e){}}}
 let QB=[];
 function rows(t){const d=(t.split('\n')[0]||'').includes('\t')?'\t':',';const out=[];let r=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];
@@ -613,7 +638,11 @@ async function importFiles(files){
 }
 $('qbDirBtn').onclick=()=>$('qbDir').click();
 $('qbDir').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)importFiles(fs)};
+$('qbExisting').onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='rnInput'){const b=$('qbExisting').querySelector('[data-rnok]');if(b)b.click()}else if(e.key==='Escape'&&e.target.id==='rnInput'){RENAMING=null;qbList()}};
 $('qbExisting').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rn!==undefined){RENAMING=b.dataset.rn;qbList();const i=$('rnInput');if(i){i.focus();i.select()}return}
+  if(b.dataset.rnc!==undefined){RENAMING=null;qbList();return}
+  if(b.dataset.rnok!==undefined){const v=$('rnInput').value.trim(),id=b.dataset.rnok;if(!v||baseOf(v)===MODS.find(x=>x.id===id).base)delete NAMES[id];else NAMES[id]=baseOf(v);await saveNames();RENAMING=null;applyNames();loadAdmin();return}
   if(!b.dataset.show&&!b.dataset.sure){b.dataset.sure='1';b.textContent='Sure? Click again';return}
   if(b.dataset.cq){const id=b.dataset.cq;if(DB)try{await DB.doc('quizzes/'+id).delete()}catch(er){}else ls.set('pq:quizzes',ls.get('pq:quizzes',[]).filter(x=>x.id!==id));await loadCustom()}
   else if(b.dataset.hide){HIDDEN=[...HIDDEN,b.dataset.hide];await saveHidden()}
@@ -624,7 +653,8 @@ function qbList(){
   $('folderList').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
   $('qbExisting').innerHTML=MODS.map(m=>{const h=HIDDEN.includes(m.id);
     const btn=m.custom?'<button class="btn ghost" data-cq="'+m.cid+'">Delete</button>':h?'<button class="btn ghost" data-show="'+m.id+'">Restore</button>':'<button class="btn ghost" data-hide="'+m.id+'">Remove</button>';
-    return '<div class="row" style="justify-content:space-between;margin-top:8px;flex-wrap:wrap;'+(h?'opacity:.5':'')+'"><span>'+esc(m.name)+(h?' <span class="tag">removed</span>':'')+'</span><span style="display:flex;gap:6px;align-items:center"><input type="text" list="folderList" data-fo="'+m.id+'" value="'+esc(folderOf(m))+'" placeholder="📁 Folder" style="width:150px;margin:0"> '+btn+'</span></div>'}).join('')}
+    const nameCell=RENAMING===m.id?'<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input type="text" id="rnInput" value="'+esc(NAMES[m.id]||m.base)+'" style="min-width:200px;margin:0"><button class="btn" data-rnok="'+m.id+'">Save</button><button class="btn ghost" data-rnc="1">Cancel</button></span>':'<span>'+esc(m.name)+(h?' <span class="tag">removed</span>':'')+'</span>';
+    return '<div class="row" style="justify-content:space-between;margin-top:8px;flex-wrap:wrap;'+(h?'opacity:.5':'')+'">'+nameCell+'<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn ghost" data-rn="'+m.id+'">✏️ Rename</button><input type="text" list="folderList" data-fo="'+m.id+'" value="'+esc(folderOf(m))+'" placeholder="📁 Folder" style="width:150px;margin:0"> '+btn+'</span></div>'}).join('')}
 $('qbExisting').onchange=async e=>{const t=e.target;if(!t.dataset||t.dataset.fo===undefined)return;FOLDERS[t.dataset.fo]=t.value.trim();await saveFolders();qbList()};
 
 /* ---------- notes & live classes ---------- */

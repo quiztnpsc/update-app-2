@@ -1,4 +1,4 @@
-Vettri Namadhey app  (version 2026.11.29)
+Vettri Namadhey app  (version 2026.11.30)
 
 TWO ADMINS
 config.js lists the approved admin emails (only these can log in on the Admin tab):
@@ -72,3 +72,11 @@ NEW IN 2026.11.27: Log out is now ONLY inside the Profile page for everyone (adm
 NEW IN 2026.11.28: Notes (📝) and Live (🎥, with a count of upcoming/live classes) are buttons in the top bar next to Tests. The Check for updates button moved into the Profile page (App version card, below Change password).
 
 NEW IN 2026.11.29: the Admin page is now a set of tap-to-open sections (Student results, Check a student's answers, Email OTP, Test schedule, Manage tests, Notes & Live classes, Create / upload a quiz). They start closed and opening one closes the others. New students waiting for approval stay visible at the top. The line of text under the logo was removed.
+
+NEW IN 2026.11.30
+1. RENAME TESTS: Admin page > Manage tests > "✏️ Rename" next to any test (uploaded quizzes and the built-in ones). Save, or Cancel.
+   Saving an empty name restores the original name. The question count "(N Q)" is added automatically; a "(100 Q)" typed in a file name is cleaned.
+2. PAUSE THE TIMER: students get a "⏸ Pause timer" button in a test. While paused the clock stops and the questions are hidden.
+   Admin page > Timer pause: set the total minutes a student may pause per test (default 15; 0 switches pausing off).
+   The pause is saved, so it stays paused after a refresh. When the pause time runs out the test resumes by itself.
+   A test's scheduled closing time still applies (pausing never extends past it).
