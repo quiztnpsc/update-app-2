@@ -1,4 +1,4 @@
-Vettri Namadhey app  (version 2026.11.30)
+Vettri Namadhey app  (version 2026.11.31)
 
 TWO ADMINS
 config.js lists the approved admin emails (only these can log in on the Admin tab):
@@ -80,3 +80,12 @@ NEW IN 2026.11.30
    Admin page > Timer pause: set the total minutes a student may pause per test (default 15; 0 switches pausing off).
    The pause is saved, so it stays paused after a refresh. When the pause time runs out the test resumes by itself.
    A test's scheduled closing time still applies (pausing never extends past it).
+
+NEW IN 2026.11.31
+1. MY DETAILS: Profile page > "✏️ My details" (students). First name, last name, mobile (required) and city, qualification, exam (optional).
+   Stored encrypted: only the student and the admin can read them. The admin sees them under Student results.
+   Students whose details are missing ("-") can simply fill the form again.
+2. FILE UPLOAD MESSAGES: if a note's file cannot be uploaded, the app now says exactly why:
+   - "Firebase refused the file" = the rules in Firebase do not include the "files" line. Firebase > Realtime Database > Rules >
+     paste the contents of firebase_rules.json > Publish.
+   - "too big" = choose a smaller file (under 3 MB).

@@ -1,4 +1,4 @@
-const APP_VERSION="2026.11.30";
+const APP_VERSION="2026.11.31";
 
 const $=id=>document.getElementById(id),L=['A','B','C','D','E'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -186,7 +186,7 @@ $('lbtn').onclick=async()=>{
     if(pw.length<6){msg.textContent='Password must be at least 6 characters.';return}
     if(!(await canEnc())){msg.textContent=DB?'Registration is not open yet. Please ask the admin to log in once to set it up.':'Sign-up needs the shared database, which is not connected yet. Please tell your admin.';return}
     const k=ekey(em);if(await getAcc(k)){msg.textContent='This email is already registered. Please login.';return}
-    await setAcc(k,{name:f,pw:await PH(em,pw),status:'pending'});await setPf(k,await ENC({first:f,last:l,mobile:mb,email:em}));
+    await setAcc(k,{name:f,pw:await PH(em,pw),status:'pending'});await setPf(k,await ENC({first:f,last:l,mobile:mb,email:em}));ls.set('pq:me:'+k,{first:f,last:l,mobile:mb,email:em});
     ['lfirst','llast','lmobile','lpin'].forEach(i=>$(i).value='');setMode('student');$('lemail').value=em;$('lmsg').style.color='var(--ok)';$('lmsg').textContent='✔ Account created. Please wait for the admin to approve it, then login.';return}
   if(LM==='forgot'){
     const k=ekey(em),a=await getAcc(k);
@@ -296,10 +296,27 @@ function openProfile(){
   show('profile');
   $('prAv').textContent=(U.name||'?').trim().charAt(0).toUpperCase();
   $('prName').textContent=U.name||'';$('prEmail').textContent=U.email||'';$('prRole').textContent=U.admin?'Admin':'Student';
+  $('myDet').classList.toggle('hide',!!U.admin);
+  if(!U.admin){const me=ls.get('pq:me:'+U.id,{});$('mdFirst').value=me.first||U.name||'';$('mdLast').value=me.last||'';$('mdMobile').value=me.mobile||'';$('mdCity').value=me.city||'';$('mdQual').value=me.qual||'';$('mdExam').value=me.exam||'';$('mdMsg').textContent=''}
   $('cpMsg').textContent='';$('cpOld').value='';$('cpNew').value='';$('updCard').classList.toggle('hide',!APPV);$('prVer').textContent=APPV?'Version '+APPV:'';scrollTo(0,0);
 }
 $('profBtn').onclick=()=>{persist();ls.set('pq:last:'+U.id,null);M=null;openProfile()};
 $('prBack').onclick=()=>home();
+$('mdSave').onclick=async()=>{const m=$('mdMsg');m.style.color='var(--bad)';
+  const f=$('mdFirst').value.trim(),l=$('mdLast').value.trim(),mb=$('mdMobile').value.trim();
+  if(!f||!l){m.textContent='Please enter your first name and last name.';return}
+  if(digits(mb).length<10){m.textContent='Please enter a valid 10-digit mobile number.';return}
+  if(!(await canEnc())){m.textContent='Saving is not available yet. Please ask the admin to log in once.';return}
+  const o={first:f,last:l,mobile:mb,email:U.email,city:$('mdCity').value.trim().slice(0,60),qual:$('mdQual').value.trim().slice(0,80),exam:$('mdExam').value.trim().slice(0,80)};
+  m.style.color='var(--mute)';m.textContent='Saving…';
+  try{
+    const doc=await ENC(o);ls.set('pq:pf:'+U.id,doc);if(DB)await DB.doc('pf2/'+U.id).set(doc);
+    const a=await getAcc(U.id);if(a&&a.name!==f){a.name=f;await setAcc(U.id,a)}
+    U.name=f;ls.set('pq:session',U);ls.set('pq:me:'+U.id,o);
+    $('who').textContent=f;$('prName').textContent=f;$('prAv').textContent=f.charAt(0).toUpperCase();
+    m.style.color='var(--ok)';m.textContent='✔ Your details are saved.';
+  }catch(e){m.style.color='var(--bad)';m.textContent='Could not save. Check your internet and try again.'}
+};
 $('plout').onclick=()=>$('lout').click();
 
 /* ---------- persistence (survives refresh) ---------- */
@@ -502,7 +519,7 @@ async function loadAdmin(){
   const att=m=>st.filter(x=>(res[x.id]||{})[m.id]).length;
   const head='<tr><th>Student details</th>'+VIS().map(m=>'<th title="'+esc(m.name)+'">'+esc(m.short)+'<br><span class="sub">'+att(m)+' attended</span></th>').join('')+'<th></th></tr>';
   const body=st.map(x=>{const a=acs[x.id]||[],r=res[x.id]||{};
-    return '<tr><td><b>'+esc(nm(x))+'</b><br><span class="sub">📧 '+esc(x.email||'—')+'<br>📱 '+esc(x.mobile||'—')+'</span></td>'+VIS().map(m=>{const v=r[m.id];
+    return '<tr><td><b>'+esc(nm(x))+'</b><br><span class="sub">📧 '+esc(x.email||'—')+'<br>📱 '+esc(x.mobile||'—')+(x.city?'<br>📍 '+esc(x.city):'')+(x.qual?'<br>🎓 '+esc(x.qual):'')+(x.exam?'<br>🎯 '+esc(x.exam):'')+'</span></td>'+VIS().map(m=>{const v=r[m.id];
       return '<td><input type="checkbox" data-s="'+x.id+'" data-m="'+m.id+'"'+(a.includes(m.id)?' checked':'')+'> '+(v?'<b>'+v.s+'/'+v.t+'</b><br><span class="sub">✔'+v.s+' ✘'+(v.w??'–')+' ⏭'+(v.k??'–')+'<br>'+new Date(v.ts).toLocaleDateString()+'</span><br><button class="btn ghost" style="padding:4px 8px;font-size:12px;margin-top:4px" data-av="'+x.id+'|'+m.id+'">👁 Answers</button> <button class="btn ghost" style="padding:4px 8px;font-size:12px;margin-top:4px" data-rt="'+x.id+'|'+m.id+'">'+(((rtm[x.id]||[]).includes(m.id))?'✅ Retake allowed (cancel)':'↻ Allow retake')+'</button>':'<span class="sub">—</span>')+'</td>'}).join('')+
       '<td><button class="btn ghost" data-all="'+x.id+'">All</button> <button class="btn ghost" data-none="'+x.id+'">None</button> <button class="btn ghost" data-pw="'+x.id+'">Reset password</button> <button class="btn ghost" data-del="'+x.id+'">Reset scores</button> <button class="btn ghost" data-rm="'+x.id+'" style="color:var(--bad)">Remove user</button></td></tr>'}).join('');
   $('admBody').innerHTML=st.length?'<div class="sub" style="margin-bottom:8px">'+st.length+' student(s). Tick a box to give access to a test. Scores appear after the student submits.</div><div class="card" style="overflow:auto"><table>'+head+body+'</table></div>':'<div class="card sub">No students yet. Students create their own accounts from the login page.</div>';
@@ -725,7 +742,8 @@ $('cAddNote').onclick=async()=>{const g=i=>$(i).value.trim(),m=$('cMsg');m.style
     if(f.size>FILEMAX){m.textContent='This file is too large. The maximum is 4 MB.';return}
     m.style.color='var(--mute)';m.textContent='Uploading…';
     try{const data=await readB64(f);fileId=rid();fileType=f.type||'application/octet-stream';fileName=f.name;await DB.doc('files/'+fileId).set({name:fileName,type:fileType,data})}
-    catch(e){m.style.color='var(--bad)';m.textContent='Upload failed. Check the internet, and that the Firebase rules include "files".';return}
+    catch(e){const c=String(e&&e.message||'');m.style.color='var(--bad)';
+      m.textContent=/ (401|403)$/.test(c)?'Firebase refused the file. In Firebase open Realtime Database > Rules, paste the rules from firebase_rules.json (it includes the "files" line) and press Publish. Then try again.':/ (413|400)$/.test(c)?'The database rejected this file because it is too big. Try a smaller file (under 3 MB).':'Upload failed ('+(c||'no connection')+'). Check the internet and try again.';return}
   }
   await loadContent();CONTENT.notes.push({id:rid(),title:g('cTitle'),subject:g('cSubject'),body:$('cBody').value,link:g('cLink'),fileId,fileName,fileType,ts:Date.now()});
   const ok=await saveContent();['cTitle','cSubject','cBody','cLink'].forEach(i=>$(i).value='');$('cFile').value='';m.style.color=ok?'var(--ok)':'var(--bad)';m.textContent=ok?'Note added.':'Could not save.';cRender()};
